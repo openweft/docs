@@ -15,16 +15,17 @@ README of the repository is the reference for the details.
 ## What RPO 0 covers {#what-rpo-0-covers}
 
 - Only transactions that commit at `synchronous_commit` `on` or `remote_apply`.
-  The leader sets the server-wide value to `on` and refuses to go further until
-  it is in force. This is a policy check: it proves the server-wide setting, not
+  The leader sets the server-wide value to `on`, and records a position or
+  shrinks the synchronous set only once it is in force. This is a policy check: it proves the server-wide setting, not
   that a given commit waited for a standby. A client that lowers it per session
   or transaction is outside the contract; role and database defaults below `on`
   are logged at ERROR and exported as the gauge
   `weft_ha_postgresql_sync_commit_overrides`.
-- Commits wait for a standby in another datacenter. With no such standby the
-  agent is strict by default: commits block rather than silently becoming
-  asynchronous. `--allow-async-fallback` opts out, and RPO 0 is then not
-  guaranteed.
+- Commits wait for the synchronous set, normally standbys in other datacenters.
+  After a takeover the previous members are kept, and they may be in the new
+  leader's own datacenter. With no standby to wait on the agent is strict by
+  default: commits block rather than silently becoming asynchronous.
+  `--allow-async-fallback` opts out, and RPO 0 is then not guaranteed.
 
 ## How a failover decides {#how-a-failover-decides}
 
@@ -44,6 +45,7 @@ until that member returns. This is by design.
 ## Timing {#timing}
 
 The agent refuses to start when `--etcd-session-ttl` (seconds) is not strictly
-greater than three times `--reconcile-interval`. The defaults are 20 s and 5 s.
-Raise the TTL with the interval. Version v0.6.0 shipped a default of 15 s, which
-its own check refuses: set the flag explicitly there, or use the next release.
+greater than three times `--reconcile-interval`. The default interval is 5 s.
+Raise the TTL with the interval. Version v0.6.0 shipped a default TTL of 15 s,
+which its own check refuses: set `--etcd-session-ttl` explicitly there (20 or
+more with the default interval). Later releases default to 20 s.
